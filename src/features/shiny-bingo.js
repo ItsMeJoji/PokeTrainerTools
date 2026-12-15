@@ -154,31 +154,36 @@ function gameSupportsPokemon(game, pokemonId) {
   return pokemonId >= game.min && pokemonId <= game.max;
 }
 
-function getFilteredPokemon(allPokemon, gameId) {
-  const game = getSelectedGame(gameId);
-  return allPokemon.filter(pokemon => gameSupportsPokemon(game, pokemon.id));
-}
-
-function getRandomGameVariant(gameId, pokemonId) {
-  const game = getSelectedGame(gameId);
-  if (game.id === 'all') {
-    const weightedGames = GAME_OPTIONS.filter(option => option.id !== 'all' && gameSupportsPokemon(option, pokemonId));
-    
-    if (weightedGames.length === 0) {
-      return { gameId: 'sv', variant: null };
-    }
-
-    const randomGame = weightedGames[Math.floor(Math.random() * weightedGames.length)];
-    const variant = randomGame.spriteVariants
-      ? randomGame.spriteVariants[Math.floor(Math.random() * randomGame.spriteVariants.length)]
-      : null;
-    return { gameId: randomGame.id, variant };
+function getFilteredPokemon(allPokemon, gameFilter) {
+  const gameIds = Array.isArray(gameFilter) ? gameFilter : [gameFilter];
+  if (gameIds.length === 0 || gameIds.includes('all')) {
+    return allPokemon;
   }
 
-  const variant = game.spriteVariants
-    ? game.spriteVariants[Math.floor(Math.random() * game.spriteVariants.length)]
+  const selectedGames = gameIds.map(id => getSelectedGame(id)).filter(Boolean);
+  return allPokemon.filter(pokemon => selectedGames.some(game => gameSupportsPokemon(game, pokemon.id)));
+}
+
+function getRandomGameVariant(gameFilter, pokemonId) {
+  const gameIds = Array.isArray(gameFilter) ? gameFilter : [gameFilter];
+  const candidatePool = (gameIds.length === 0 || gameIds.includes('all'))
+    ? GAME_OPTIONS.filter(option => option.id !== 'all')
+    : GAME_OPTIONS.filter(option => option.id !== 'all' && gameIds.includes(option.id));
+
+  const weightedGames = candidatePool.filter(option => gameSupportsPokemon(option, pokemonId));
+  if (weightedGames.length === 0) {
+    const fallbackGame = candidatePool[0] || getSelectedGame('sv');
+    const variant = fallbackGame.spriteVariants
+      ? fallbackGame.spriteVariants[Math.floor(Math.random() * fallbackGame.spriteVariants.length)]
+      : null;
+    return { gameId: fallbackGame.id, variant };
+  }
+
+  const randomGame = weightedGames[Math.floor(Math.random() * weightedGames.length)];
+  const variant = randomGame.spriteVariants
+    ? randomGame.spriteVariants[Math.floor(Math.random() * randomGame.spriteVariants.length)]
     : null;
-  return { gameId: game.id, variant };
+  return { gameId: randomGame.id, variant };
 }
 
 async function getPokemonDetails(pokemonName) {
@@ -344,11 +349,15 @@ async function buildBoardCell(pokemon, forcedGameId = null) {
   };
 }
 
+const HOLD_DURATION_MS = 450;
+const HOLD_MOVE_THRESHOLD_PX = 10;
+let bingoAbortController = null;
+
 function getInstructionsHtml() {
   return `
     <div class="space-y-4 text-left text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
       <p>Build a custom 5x5 shiny-hunting bingo board, then optionally use <strong class="text-gray-900 dark:text-white">Game Era Filter</strong> to control which Pokemon and Games can appear</p>
-      <p>Use <strong class="text-gray-900 dark:text-white">Reroll Board</strong> to generate a fresh card, or click any square to open the editor and set an exact Pokemon for that space.</p>
+      <p>Use <strong class="text-gray-900 dark:text-white">Reroll Board</strong> to generate a fresh card, <strong class="text-gray-900 dark:text-white">click</strong> any square to rerandomize just that tile, or <strong class="text-gray-900 dark:text-white">hold click</strong> on a square to open the editor, set an exact Pokemon, or lock the space to prevent rerolling.</p>
       <p><strong class="text-gray-900 dark:text-white">Export Board</strong> saves the current board as an image with the BINGO header and game icons. Sprites come from <strong class="text-gray-900 dark:text-white">PokeAPI for Gen 1-5</strong> and an imported sprite archive for <strong class="text-gray-900 dark:text-white">Gen 6+</strong>.</p>
     </div>
   `;
@@ -357,20 +366,29 @@ function getInstructionsHtml() {
 function getCellHtml(cell, index) {
   return `
     <button
-      class="shiny-bingo-cell group relative aspect-square sm:aspect-auto overflow-visible sm:overflow-hidden rounded-none border border-slate-200 dark:border-white/40 bg-white dark:bg-[#4b4f59] p-1.5 sm:p-3 shadow-[0_10px_26px_rgba(148,163,184,0.24)] hover:shadow-[0_16px_34px_rgba(148,163,184,0.32)] dark:shadow-md dark:hover:shadow-xl hover:-translate-y-1 transition-all duration-300 text-left"
+      type="button"
+      class="shiny-bingo-cell group relative aspect-square sm:aspect-auto overflow-visible sm:overflow-hidden rounded-none border ${cell.locked ? 'border-amber-400 dark:border-amber-400/80' : 'border-slate-200 dark:border-white/40'} bg-white dark:bg-[#4b4f59] p-1.5 sm:p-3 shadow-[0_10px_26px_rgba(148,163,184,0.24)] hover:shadow-[0_16px_34px_rgba(148,163,184,0.32)] dark:shadow-md dark:hover:shadow-xl hover:-translate-y-1 transition-all duration-300 text-left select-none"
       data-index="${index}"
-      title="Click to edit this space"
+      title="${cell.locked ? 'Locked — hold to edit or unlock' : 'Click to reroll, hold to edit this space'}"
+      ${cell.isRerolling ? 'disabled' : ''}
     >
-      <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${cell.gameColor} opacity-90"></div>
-      <div class="absolute top-1 right-1 z-20 sm:top-2 sm:right-2">
+      <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${cell.gameColor} opacity-90 pointer-events-none"></div>
+      ${cell.locked
+        ? `<div class="absolute top-1 left-1 z-20 sm:top-2 sm:left-2 pointer-events-none flex items-center justify-center w-5 h-5 sm:w-7 sm:h-7 rounded-md bg-amber-500/95 text-white shadow-sm" aria-label="Locked">
+            <i class="fas fa-lock text-[10px] sm:text-xs"></i>
+          </div>`
+        : ''}
+      <div class="absolute top-1 right-1 z-20 sm:top-2 sm:right-2 pointer-events-none">
         ${cell.gameIcon
-          ? `<img src="${cell.gameIcon}" alt="${cell.gameLabel}" class="w-5 h-5 sm:w-8 sm:h-8 rounded-md bg-white shadow-sm object-cover">`
+          ? `<img src="${cell.gameIcon}" alt="${cell.gameLabel}" class="w-5 h-5 sm:w-8 sm:h-8 rounded-md bg-white shadow-sm object-cover" draggable="false">`
           : `<span class="inline-flex items-center rounded-md bg-white/90 px-1.5 py-1 text-[9px] font-black tracking-[0.18em] text-gray-700">${cell.gameLabel}</span>`}
       </div>
-      <div class="absolute inset-0 z-0 flex items-center justify-center pt-4 sm:static sm:h-full sm:pt-0 sm:mt-6 sm:min-h-28">
-        ${cell.sprite
-          ? `<img src="${cell.sprite}" alt="${cell.pokemonName}" class="w-[90%] h-[90%] sm:w-20 sm:h-20 object-contain pointer-events-none" style="image-rendering: pixelated;">`
-          : `<div class="w-[90%] h-[90%] sm:w-20 sm:h-20 rounded-full bg-gray-100 dark:bg-gray-700"></div>`}
+      <div class="absolute inset-0 z-0 flex items-center justify-center pt-4 sm:static sm:h-full sm:pt-0 sm:mt-6 sm:min-h-28 pointer-events-none">
+        ${cell.isRerolling
+          ? `<div class="flex items-center justify-center w-[90%] h-[90%] sm:w-20 sm:h-20 text-gray-400 dark:text-gray-300"><i class="fas fa-spinner fa-spin text-2xl"></i></div>`
+          : cell.sprite
+            ? `<img src="${cell.sprite}" alt="${cell.pokemonName}" class="w-[90%] h-[90%] sm:w-20 sm:h-20 object-contain pointer-events-none" style="image-rendering: pixelated;" draggable="false">`
+            : `<div class="w-[90%] h-[90%] sm:w-20 sm:h-20 rounded-full bg-gray-100 dark:bg-gray-700"></div>`}
       </div>
     </button>
   `;
@@ -547,14 +565,41 @@ export async function initShinyBingo(appContainer) {
         </div>
       </details>
 
-      <div class="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl border border-gray-100 dark:border-gray-700 overflow-hidden">
-        <div class="p-6 sm:p-8 bg-gradient-to-br from-amber-50 via-white to-cyan-50 dark:from-gray-900 dark:via-gray-800 dark:to-slate-900 border-b border-gray-100 dark:border-gray-700">
+      <div class="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl border border-gray-100 dark:border-gray-700 overflow-visible">
+        <div class="rounded-t-3xl p-6 sm:p-8 bg-gradient-to-br from-amber-50 via-white to-cyan-50 dark:from-gray-900 dark:via-gray-800 dark:to-slate-900 border-b border-gray-100 dark:border-gray-700">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-left">
             <div>
-              <label for="bingo-game" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Game Era Filter</label>
-              <select id="bingo-game" class="bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white text-sm rounded-lg block w-full p-2.5">
-                ${GAME_OPTIONS.map(option => `<option value="${option.id}">${option.label}</option>`).join('')}
-              </select>
+              <span class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Game Era Filter</span>
+              <div id="bingo-game-dropdown" class="relative">
+                <button
+                  type="button"
+                  id="bingo-game-dropdown-toggle"
+                  aria-haspopup="true"
+                  aria-expanded="false"
+                  class="flex items-center justify-between gap-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white text-sm rounded-lg w-full p-2.5 text-left"
+                >
+                  <span id="bingo-game-dropdown-label" class="truncate">All Game Eras</span>
+                  <svg id="bingo-game-dropdown-chevron" class="w-4 h-4 shrink-0 text-gray-500 dark:text-gray-300 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                  </svg>
+                </button>
+                <div
+                  id="bingo-game-filters"
+                  class="hidden absolute left-0 right-0 mt-1 z-30 max-h-72 overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 shadow-xl p-1.5 space-y-0.5"
+                >
+                  ${GAME_OPTIONS.map(option => {
+                    const iconUrl = option.icon ? localIconMap[option.icon] : null;
+                    const isAll = option.id === 'all';
+                    return `
+                      <label class="flex items-center gap-2.5 px-2.5 py-2 rounded-md hover:bg-gray-100 dark:hover:bg-gray-600/70 cursor-pointer select-none transition-colors">
+                        <input type="checkbox" name="bingo-game" value="${option.id}" class="h-4 w-4 shrink-0 rounded border-gray-300 text-red-500 focus:ring-red-500" ${isAll ? 'checked' : ''}>
+                        ${iconUrl ? `<img src="${iconUrl}" alt="" class="w-4 h-4 rounded-sm object-cover shrink-0 bg-white">` : ''}
+                        <span class="text-sm text-gray-900 dark:text-white truncate">${option.label}</span>
+                      </label>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
             </div>
             <div class="flex items-end">
               <div class="w-full grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -566,7 +611,7 @@ export async function initShinyBingo(appContainer) {
           <p id="bingo-status" class="mt-4 text-sm font-medium text-gray-500 dark:text-gray-400 text-left"></p>
         </div>
 
-        <div id="bingo-export-area" class="shiny-bingo-results p-4 sm:p-8 bg-[radial-gradient(circle_at_top,#fef3c7,transparent_35%),linear-gradient(180deg,#fffdf5_0%,#ffffff_35%,#f8fafc_100%)] dark:bg-[radial-gradient(circle_at_top,#4b5563,transparent_25%),linear-gradient(180deg,#111827_0%,#0f172a_40%,#020617_100%)]">
+        <div id="bingo-export-area" class="shiny-bingo-results rounded-b-3xl p-4 sm:p-8 bg-[radial-gradient(circle_at_top,#fef3c7,transparent_35%),linear-gradient(180deg,#fffdf5_0%,#ffffff_35%,#f8fafc_100%)] dark:bg-[radial-gradient(circle_at_top,#4b5563,transparent_25%),linear-gradient(180deg,#111827_0%,#0f172a_40%,#020617_100%)]">
           <div class="mb-4 grid grid-cols-5 border border-white/40">
             ${['B', 'I', 'N', 'G', 'O'].map(letter => `
               <div class="flex items-center justify-center min-h-16 sm:min-h-20 text-3xl sm:text-5xl font-black tracking-[0.25em] text-slate-700 border-r last:border-r-0 border-slate-200/80 bg-white/70 shadow-[0_8px_20px_rgba(148,163,184,0.16)] dark:text-white dark:border-white/40 dark:bg-white/5 dark:shadow-none">
@@ -599,6 +644,13 @@ export async function initShinyBingo(appContainer) {
             <div id="editor-pokemon-dropdown-wrap">
               ${getSearchableDropdownHtml('editor-pokemon-dropdown', 'Pokemon', 'Search Pokemon...')}
             </div>
+            <label class="flex items-center gap-3 p-3 rounded-xl border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700/60 cursor-pointer select-none">
+              <input type="checkbox" id="editor-lock-space" class="h-4 w-4 shrink-0 rounded border-gray-300 text-amber-500 focus:ring-amber-500">
+              <span class="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white">
+                <i class="fas fa-lock text-amber-500 text-xs"></i>
+                Lock this space (prevent rerolling)
+              </span>
+            </label>
             <div class="flex flex-col sm:flex-row justify-end gap-3 pt-2">
               <button id="cancel-bingo-editor" class="w-full sm:w-auto px-4 py-2.5 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 font-bold rounded-xl transition-transform active:scale-95">Cancel</button>
               <button id="save-bingo-editor" class="w-full sm:w-auto px-4 py-2.5 bg-[#ef4444] hover:bg-[#dc2626] text-black dark:text-white font-bold rounded-xl transition-transform active:scale-95">Set Space</button>
@@ -609,7 +661,11 @@ export async function initShinyBingo(appContainer) {
     </div>
   `;
 
-  const gameSelect = document.getElementById('bingo-game');
+  const gameDropdown = document.getElementById('bingo-game-dropdown');
+  const gameDropdownToggle = document.getElementById('bingo-game-dropdown-toggle');
+  const gameDropdownLabel = document.getElementById('bingo-game-dropdown-label');
+  const gameDropdownChevron = document.getElementById('bingo-game-dropdown-chevron');
+  const gameFiltersContainer = document.getElementById('bingo-game-filters');
   const rerollButton = document.getElementById('reroll-bingo-board');
   const exportButton = document.getElementById('export-bingo-board');
   const boardContainer = document.getElementById('bingo-board');
@@ -617,17 +673,97 @@ export async function initShinyBingo(appContainer) {
   const exportArea = document.getElementById('bingo-export-area');
   const editorModal = document.getElementById('bingo-cell-editor');
   const editorGame = document.getElementById('editor-game');
+  const editorLockCheckbox = document.getElementById('editor-lock-space');
   const closeEditorButton = document.getElementById('close-bingo-editor');
   const cancelEditorButton = document.getElementById('cancel-bingo-editor');
   const saveEditorButton = document.getElementById('save-bingo-editor');
 
   let allPokemon = [];
   let boardState = [];
+  let boardGenerationId = 0;
   let editingCellIndex = null;
   let editorPokemonDropdown = null;
   let editorSelectedPokemon = null;
   let hasRenderedBoard = false;
   let editorCloseTimeout = null;
+  let activePress = null;
+  let suppressNextClick = false;
+  let suppressClickTimeout = null;
+  let lastPointerWasTouch = false;
+  let hoverErrorEl = null;
+  let hoverErrorTimeout = null;
+
+  bingoAbortController?.abort();
+  bingoAbortController = new AbortController();
+  const { signal } = bingoAbortController;
+
+  function showHoverError(anchorEl, message) {
+    if (!anchorEl) {
+      return;
+    }
+    if (hoverErrorTimeout) {
+      clearTimeout(hoverErrorTimeout);
+      hoverErrorTimeout = null;
+    }
+    if (hoverErrorEl) {
+      hoverErrorEl.remove();
+      hoverErrorEl = null;
+    }
+
+    const rect = anchorEl.getBoundingClientRect();
+    const tooltip = document.createElement('div');
+    tooltip.className = 'shiny-bingo-hover-error';
+    tooltip.setAttribute('role', 'alert');
+    tooltip.textContent = message;
+    tooltip.style.left = `${rect.left + rect.width / 2}px`;
+    tooltip.style.top = `${rect.top}px`;
+    document.body.appendChild(tooltip);
+    hoverErrorEl = tooltip;
+
+    requestAnimationFrame(() => {
+      tooltip.classList.add('is-visible');
+    });
+
+    hoverErrorTimeout = setTimeout(() => {
+      tooltip.classList.remove('is-visible');
+      setTimeout(() => {
+        if (hoverErrorEl === tooltip) {
+          tooltip.remove();
+          hoverErrorEl = null;
+        }
+      }, 200);
+    }, 1600);
+  }
+
+  signal.addEventListener('abort', () => {
+    if (hoverErrorTimeout) {
+      clearTimeout(hoverErrorTimeout);
+      hoverErrorTimeout = null;
+    }
+    if (hoverErrorEl) {
+      hoverErrorEl.remove();
+      hoverErrorEl = null;
+    }
+  });
+
+  function clearSuppressNextClickSoon() {
+    if (suppressClickTimeout) {
+      clearTimeout(suppressClickTimeout);
+    }
+    suppressClickTimeout = setTimeout(() => {
+      suppressNextClick = false;
+      suppressClickTimeout = null;
+    }, 0);
+  }
+
+  function cancelPendingHold() {
+    if (!activePress) {
+      return;
+    }
+    clearTimeout(activePress.timerId);
+    activePress.cell.classList.remove('is-holding');
+    activePress = null;
+  }
 
   function showBoardLoadingState() {
     boardContainer.innerHTML = `
@@ -640,21 +776,92 @@ export async function initShinyBingo(appContainer) {
     `;
   }
 
+  function getSelectedGameIds() {
+    const checked = Array.from(gameFiltersContainer.querySelectorAll('input[name="bingo-game"]:checked')).map(input => input.value);
+    if (checked.length === 0 || checked.includes('all')) {
+      return ['all'];
+    }
+    return checked;
+  }
+
+  function getSelectedGameLabel(selectedGameIds) {
+    if (selectedGameIds.length === 0 || selectedGameIds.includes('all')) {
+      return 'All Game Eras';
+    }
+    if (selectedGameIds.length === 1) {
+      return getSelectedGame(selectedGameIds[0]).label;
+    }
+    if (selectedGameIds.length <= 4) {
+      return selectedGameIds.map(id => getSelectedGame(id).badge).join(', ');
+    }
+    return `${selectedGameIds.length} selected games`;
+  }
+
   async function generateBoard() {
-    showBoardLoadingState();
-    statusText.textContent = 'Generating bingo board...';
+    const lockedCells = new Map();
+    boardState.forEach((cell, index) => {
+      if (cell?.locked) {
+        lockedCells.set(index, cell);
+      }
+    });
 
-    const filteredPokemon = getFilteredPokemon(allPokemon, gameSelect.value);
-
-    if (filteredPokemon.length === 0) {
-      boardState = [];
-      boardContainer.innerHTML = '<div class="col-span-full text-center py-12 text-gray-500 dark:text-gray-400 italic">No Pokemon match the current filter.</div>';
-      statusText.textContent = 'No valid Pokemon found for that filter combination.';
+    if (boardState.length > 0 && lockedCells.size === boardState.length) {
+      showHoverError(rerollButton, 'All spaces are locked');
       return;
     }
 
-    const selectedPokemon = sampleUnique(filteredPokemon, Math.min(25, filteredPokemon.length));
-    boardState = await Promise.all(selectedPokemon.map(pokemon => buildBoardCell(pokemon, gameSelect.value === 'all' ? null : gameSelect.value)));
+    const activeGenerationId = ++boardGenerationId;
+    cancelPendingHold();
+    showBoardLoadingState();
+    statusText.textContent = 'Generating bingo board...';
+
+    const selectedGameIds = getSelectedGameIds();
+    const filteredPokemon = getFilteredPokemon(allPokemon, selectedGameIds);
+
+    if (filteredPokemon.length === 0) {
+      if (activeGenerationId !== boardGenerationId) {
+        return;
+      }
+      if (lockedCells.size === 0) {
+        boardState = [];
+        boardContainer.innerHTML = '<div class="col-span-full text-center py-12 text-gray-500 dark:text-gray-400 italic">No Pokemon match the current filter.</div>';
+        statusText.textContent = 'No valid Pokemon found for that filter combination.';
+        return;
+      }
+    }
+
+    const lockedPokemonIds = new Set(Array.from(lockedCells.values()).map(cell => cell.pokemonId));
+    const unlockedPool = filteredPokemon.filter(pokemon => !lockedPokemonIds.has(pokemon.id));
+    const targetBoardSize = lockedCells.size > 0 ? Math.max(boardState.length, 25) : Math.min(25, filteredPokemon.length);
+    const unlockedIndices = [];
+    for (let i = 0; i < targetBoardSize; i += 1) {
+      if (!lockedCells.has(i)) {
+        unlockedIndices.push(i);
+      }
+    }
+
+    const selectedPokemon = sampleUnique(
+      unlockedPool.length >= unlockedIndices.length ? unlockedPool : filteredPokemon,
+      Math.min(unlockedIndices.length, filteredPokemon.length)
+    );
+    const gameFilterParam = selectedGameIds.includes('all') ? null : selectedGameIds;
+    const generatedCells = await Promise.all(selectedPokemon.map(pokemon => buildBoardCell(pokemon, gameFilterParam)));
+    if (activeGenerationId !== boardGenerationId) {
+      return;
+    }
+
+    const nextBoardState = [];
+    let generatedCursor = 0;
+    for (let i = 0; i < targetBoardSize; i += 1) {
+      if (lockedCells.has(i)) {
+        nextBoardState.push(lockedCells.get(i));
+      } else if (generatedCursor < generatedCells.length) {
+        nextBoardState.push(generatedCells[generatedCursor]);
+        generatedCursor += 1;
+      }
+    }
+
+    boardState = nextBoardState;
     renderBoard();
     if (!hasRenderedBoard && boardState.length > 0) {
       hasRenderedBoard = true;
@@ -663,8 +870,77 @@ export async function initShinyBingo(appContainer) {
       });
     }
 
-    const gameLabel = getSelectedGame(gameSelect.value).label;
-    statusText.textContent = `Showing ${boardState.length} targets from ${gameLabel}. Click any tile to set that space manually.`;
+    const gameLabel = getSelectedGameLabel(selectedGameIds);
+    const lockedSuffix = lockedCells.size > 0 ? ` (${lockedCells.size} locked)` : '';
+    statusText.textContent = `Showing ${boardState.length} targets from ${gameLabel}${lockedSuffix}. Click a tile to reroll it, or hold click to edit or lock it.`;
+  }
+
+  async function rerollCell(index, cellEl = null) {
+    const currentCell = boardState[index];
+    if (!currentCell || currentCell.isRerolling) {
+      return;
+    }
+
+    if (currentCell.locked) {
+      const targetEl = cellEl || boardContainer.querySelector(`.shiny-bingo-cell[data-index="${index}"]`);
+      if (targetEl) {
+        targetEl.classList.remove('is-locked-shake');
+        void targetEl.offsetWidth;
+        targetEl.classList.add('is-locked-shake');
+      }
+      showHoverError(targetEl, 'Locked — hold to unlock');
+      return;
+    }
+
+    const selectedGameIds = getSelectedGameIds();
+    const filteredPokemon = getFilteredPokemon(allPokemon, selectedGameIds);
+    if (filteredPokemon.length === 0) {
+      return;
+    }
+
+    const usedPokemonIds = new Set(
+      boardState
+        .map((cell, cellIndex) => (cellIndex !== index ? cell.pokemonId : null))
+        .filter((id) => id !== null)
+    );
+
+    let candidates = filteredPokemon.filter(
+      (pokemon) => !usedPokemonIds.has(pokemon.id) && pokemon.id !== currentCell.pokemonId
+    );
+    if (candidates.length === 0) {
+      candidates = filteredPokemon.filter((pokemon) => pokemon.id !== currentCell.pokemonId);
+    }
+    if (candidates.length === 0) {
+      candidates = filteredPokemon;
+    }
+
+    const nextPokemon = candidates[Math.floor(Math.random() * candidates.length)];
+    const activeGenerationId = boardGenerationId;
+
+    boardState[index] = {
+      ...currentCell,
+      isRerolling: true
+    };
+    renderBoard();
+
+    try {
+      const nextCell = await buildBoardCell(
+        nextPokemon,
+        selectedGameIds.includes('all') ? null : selectedGameIds
+      );
+      if (activeGenerationId !== boardGenerationId) {
+        return;
+      }
+      boardState[index] = nextCell;
+      renderBoard();
+    } catch (error) {
+      console.error('Failed to reroll bingo space:', error);
+      if (activeGenerationId !== boardGenerationId) {
+        return;
+      }
+      boardState[index] = currentCell;
+      renderBoard();
+    }
   }
 
   function renderBoard() {
@@ -696,6 +972,7 @@ export async function initShinyBingo(appContainer) {
     if (currentPokemon && editorPokemonDropdown) {
       editorPokemonDropdown.setSelected(currentPokemon);
     }
+    editorLockCheckbox.checked = Boolean(currentCell.locked);
 
     editorModal.classList.remove('hidden');
     editorModal.classList.add('flex');
@@ -764,18 +1041,158 @@ export async function initShinyBingo(appContainer) {
     }
   }
 
-  boardContainer.addEventListener('click', async (event) => {
+  boardContainer.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) {
+      return;
+    }
+
+    const cell = event.target.closest('.shiny-bingo-cell');
+    if (!cell) return;
+
+    const index = Number(cell.dataset.index);
+    if (Number.isNaN(index) || boardState[index]?.isRerolling) return;
+
+    cancelPendingHold();
+    suppressNextClick = false;
+    lastPointerWasTouch = event.pointerType === 'touch';
+    cell.classList.add('is-holding');
+
+    const pressState = {
+      index,
+      cell,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      timerId: null
+    };
+
+    pressState.timerId = setTimeout(() => {
+      if (activePress !== pressState) {
+        return;
+      }
+      suppressNextClick = true;
+      cell.classList.remove('is-holding');
+      activePress = null;
+      openEditor(index);
+    }, HOLD_DURATION_MS);
+
+    activePress = pressState;
+  });
+
+  boardContainer.addEventListener('pointermove', (event) => {
+    if (!activePress || event.pointerId !== activePress.pointerId) {
+      return;
+    }
+
+    const distance = Math.hypot(event.clientX - activePress.startX, event.clientY - activePress.startY);
+    if (distance > HOLD_MOVE_THRESHOLD_PX) {
+      suppressNextClick = true;
+      cancelPendingHold();
+    }
+  });
+
+  boardContainer.addEventListener('pointerout', (event) => {
+    if (!activePress || event.pointerId !== activePress.pointerId) {
+      return;
+    }
+
+    const cell = event.target.closest('.shiny-bingo-cell');
+    if (cell === activePress.cell && !cell.contains(event.relatedTarget)) {
+      cancelPendingHold();
+    }
+  });
+
+  window.addEventListener('pointerup', (event) => {
+    if (activePress && event.pointerId === activePress.pointerId) {
+      cancelPendingHold();
+    }
+    if (suppressNextClick) {
+      clearSuppressNextClickSoon();
+    }
+  }, { signal });
+
+  window.addEventListener('pointercancel', (event) => {
+    if (activePress && event.pointerId === activePress.pointerId) {
+      cancelPendingHold();
+    }
+    if (suppressNextClick) {
+      clearSuppressNextClickSoon();
+    }
+  }, { signal });
+
+  boardContainer.addEventListener('contextmenu', (event) => {
+    const cell = event.target.closest('.shiny-bingo-cell');
+    if (cell && (lastPointerWasTouch || activePress || suppressNextClick)) {
+      event.preventDefault();
+    }
+  });
+
+  boardContainer.addEventListener('click', (event) => {
+    if (suppressNextClick) {
+      suppressNextClick = false;
+      if (suppressClickTimeout) {
+        clearTimeout(suppressClickTimeout);
+        suppressClickTimeout = null;
+      }
+      return;
+    }
+
     const cell = event.target.closest('.shiny-bingo-cell');
     if (!cell) return;
 
     const index = Number(cell.dataset.index);
     if (Number.isNaN(index)) return;
 
-    openEditor(index);
+    rerollCell(index, cell);
   });
 
+  function setGameDropdownOpen(isOpen) {
+    gameFiltersContainer.classList.toggle('hidden', !isOpen);
+    gameDropdownToggle.setAttribute('aria-expanded', String(isOpen));
+    gameDropdownChevron.classList.toggle('rotate-180', isOpen);
+  }
+
+  function updateGameDropdownLabel() {
+    gameDropdownLabel.textContent = getSelectedGameLabel(getSelectedGameIds());
+  }
+
   rerollButton.addEventListener('click', generateBoard);
-  gameSelect.addEventListener('change', generateBoard);
+  gameDropdownToggle.addEventListener('click', () => {
+    const isHidden = gameFiltersContainer.classList.contains('hidden');
+    setGameDropdownOpen(isHidden);
+  });
+  document.addEventListener('click', (event) => {
+    if (!gameDropdown.contains(event.target)) {
+      setGameDropdownOpen(false);
+    }
+  }, { signal });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      setGameDropdownOpen(false);
+    }
+  }, { signal });
+  gameFiltersContainer.addEventListener('change', (event) => {
+    const checkbox = event.target.closest('input[name="bingo-game"]');
+    if (!checkbox) return;
+
+    const allCheckbox = gameFiltersContainer.querySelector('input[name="bingo-game"][value="all"]');
+    const gameCheckboxes = Array.from(gameFiltersContainer.querySelectorAll('input[name="bingo-game"]:not([value="all"])'));
+
+    if (checkbox.value === 'all') {
+      if (checkbox.checked) {
+        gameCheckboxes.forEach(input => { input.checked = false; });
+      } else if (!gameCheckboxes.some(input => input.checked)) {
+        checkbox.checked = true;
+      }
+    } else if (gameCheckboxes.some(input => input.checked)) {
+      if (allCheckbox) allCheckbox.checked = false;
+    } else if (allCheckbox) {
+      allCheckbox.checked = true;
+    }
+
+    updateGameDropdownLabel();
+    generateBoard();
+  });
   exportButton.addEventListener('click', exportBoardAsPng);
   editorGame.addEventListener('change', updateEditorPokemonOptions);
   closeEditorButton.addEventListener('click', closeEditor);
@@ -795,7 +1212,24 @@ export async function initShinyBingo(appContainer) {
     saveEditorButton.textContent = 'Setting...';
 
     try {
-      boardState[editingCellIndex] = await buildBoardCell(editorSelectedPokemon, editorGame.value);
+      const currentCell = boardState[editingCellIndex];
+      const nextLocked = editorLockCheckbox.checked;
+      if (
+        currentCell &&
+        currentCell.pokemonId === editorSelectedPokemon.id &&
+        currentCell.gameId === editorGame.value
+      ) {
+        boardState[editingCellIndex] = {
+          ...currentCell,
+          locked: nextLocked
+        };
+      } else {
+        const nextCell = await buildBoardCell(editorSelectedPokemon, editorGame.value);
+        boardState[editingCellIndex] = {
+          ...nextCell,
+          locked: nextLocked
+        };
+      }
       renderBoard();
       closeEditor();
     } finally {
