@@ -1,9 +1,9 @@
 /**
- * Initializes the MMO Permutations Guide page.
- * @param {HTMLElement} container - The container to render the guide into.
+ * Returns the HTML markup for the MMO Permutations Guide page.
+ * @returns {string}
  */
-export function initMmoGuide(container) {
-  container.innerHTML = `
+export function getMmoGuideHtml() {
+  return `
     <div class="anim-fade-in text-left max-w-4xl mx-auto px-4 py-8">
       <h1 class="mb-8 text-5xl font-extrabold tracking-tight text-black dark:text-white text-shadow-lg text-center">Massive Mass Outbreak Guide</h1>
       
@@ -98,6 +98,14 @@ export function initMmoGuide(container) {
       </div>
     </div>
   `;
+}
+
+/**
+ * Initializes the MMO Permutations Guide page.
+ * @param {HTMLElement} container - The container to render the guide into.
+ */
+export function initMmoGuide(container) {
+  container.innerHTML = getMmoGuideHtml();
 
   document.getElementById('mmo-tool-cta-btn').addEventListener('click', () => {
     window.location.pathname = '/mmo-permutations';

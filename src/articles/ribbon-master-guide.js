@@ -1,9 +1,9 @@
 /**
- * Initializes the Ribbon Master Guide page.
- * @param {HTMLElement} container - The container to render the guide into.
+ * Returns the HTML markup for the Ribbon Master Guide page.
+ * @returns {string}
  */
-export function initRibbonMasterGuide(container) {
-  container.innerHTML = `
+export function getRibbonMasterGuideHtml() {
+  return `
     <div class="anim-fade-in text-left max-w-4xl mx-auto px-4 py-8">
       <div class="mb-12 text-center">
         <h1 class="mb-4 text-5xl font-extrabold tracking-tight text-black dark:text-white text-shadow-lg">Ribbon Master Guide</h1>
@@ -173,6 +173,14 @@ export function initRibbonMasterGuide(container) {
       </div>
     </div>
     `;
+}
+
+/**
+ * Initializes the Ribbon Master Guide page.
+ * @param {HTMLElement} container - The container to render the guide into.
+ */
+export function initRibbonMasterGuide(container) {
+  container.innerHTML = getRibbonMasterGuideHtml();
 
   document.getElementById('guide-cta-btn').addEventListener('click', () => {
     window.location.pathname = '/ribbon-tracker';

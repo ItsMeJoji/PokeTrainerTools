@@ -1,9 +1,9 @@
 /**
- * Initializes the Shiny Hunting Guide page.
- * @param {HTMLElement} container - The container to render the guide into.
+ * Returns the HTML markup for the Shiny Hunting Guide page.
+ * @returns {string}
  */
-export function initShinyHuntingGuide(container) {
-    container.innerHTML = `
+export function getShinyHuntingGuideHtml() {
+  return `
     <div class="anim-fade-in text-left max-w-4xl mx-auto px-4 py-8">
       <h1 class="mb-8 text-5xl font-extrabold tracking-tight text-black dark:text-white text-shadow-lg text-center">Shiny Hunting</h1>
       
@@ -150,6 +150,14 @@ export function initShinyHuntingGuide(container) {
       </div>
     </div>
   `;
+}
+
+/**
+ * Initializes the Shiny Hunting Guide page.
+ * @param {HTMLElement} container - The container to render the guide into.
+ */
+export function initShinyHuntingGuide(container) {
+    container.innerHTML = getShinyHuntingGuideHtml();
 
     document.getElementById('guide-cta-btn').addEventListener('click', () => {
         window.location.pathname = '/shiny-odds';

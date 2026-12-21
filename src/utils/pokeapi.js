@@ -152,7 +152,7 @@ function formatEncounterConditionLabels(conditionValueRefs, methodNameRaw, condi
     for (const conditionValueRef of conditionValueRefs) {
         const raw = conditionValueRef?.name;
         if (!raw || raw === 'none') continue;
-        if (['time-morning', 'time-day', 'time-night'].includes(raw)) {
+        if (['time-morning', 'time-day', 'time-night', 'season-spring', 'season-summer', 'season-autumn', 'season-winter'].includes(raw)) {
             continue;
         }
 
@@ -514,12 +514,14 @@ function areEncounterMapsEqual(mapA, mapB) {
 }
 
 export async function getEncounters(versionName, locationName, options = {}) {
+    const selectedSeasons = Array.isArray(options.seasons) ? [...options.seasons].sort() : [];
     const optionsCacheKey = JSON.stringify({
         radar: Boolean(options.radar),
         swarm: Boolean(options.swarm),
         time: options.time || null,
         slot2: options.slot2 || null,
-        radio: options.radio || null
+        radio: options.radio || null,
+        seasons: selectedSeasons
     });
     const cacheKey = `${versionName}-${locationName}-${optionsCacheKey}`;
     if (resultCache.encounters[cacheKey]) return resultCache.encounters[cacheKey];
@@ -602,12 +604,6 @@ export async function getEncounters(versionName, locationName, options = {}) {
                         const isGen5 = ['black', 'white', 'black-2', 'white-2'].includes(versionName);
 
                         if (isGen5) {
-                            const hasRadar = conditionValues.includes('radar-on');
-                            const hasSwarm = conditionValues.includes('swarm-yes');
-                            // Skip if conditions don't match UI options (even if non-walk in Gen 5)
-                            if (hasRadar && !options.radar) continue;
-                            if (hasSwarm && !options.swarm) continue;
-
                             const hasSpring = conditionValues.includes('season-spring');
                             const hasSummer = conditionValues.includes('season-summer');
                             const hasAutumn = conditionValues.includes('season-autumn');
@@ -616,19 +612,24 @@ export async function getEncounters(versionName, locationName, options = {}) {
                             const hasSeasonInAreaForMethod = Boolean(areaSeasonConditionsByMethod[methodNameRaw]);
 
                             const methodBase = methodNameRaw === 'walk' ? 'Walk' : methodNameFormatted;
+                            const hasSeasonFilter = selectedSeasons.length > 0;
+                            const allowSpring = !hasSeasonFilter || selectedSeasons.includes('season-spring');
+                            const allowSummer = !hasSeasonFilter || selectedSeasons.includes('season-summer');
+                            const allowAutumn = !hasSeasonFilter || selectedSeasons.includes('season-autumn');
+                            const allowWinter = !hasSeasonFilter || selectedSeasons.includes('season-winter');
 
                             if (!hasSeasonInAreaForMethod) {
                                 methodDisplayNames.push(methodBase);
                             } else if (!hasSeasonCond) {
-                                methodDisplayNames.push(`${methodBase} - Spring 🌱`);
-                                methodDisplayNames.push(`${methodBase} - Summer ☀️`);
-                                methodDisplayNames.push(`${methodBase} - Autumn 🍂`);
-                                methodDisplayNames.push(`${methodBase} - Winter ❄️`);
+                                if (allowSpring) methodDisplayNames.push(`${methodBase} - Spring 🌱`);
+                                if (allowSummer) methodDisplayNames.push(`${methodBase} - Summer ☀️`);
+                                if (allowAutumn) methodDisplayNames.push(`${methodBase} - Autumn 🍂`);
+                                if (allowWinter) methodDisplayNames.push(`${methodBase} - Winter ❄️`);
                             } else {
-                                if (hasSpring) methodDisplayNames.push(`${methodBase} - Spring 🌱`);
-                                if (hasSummer) methodDisplayNames.push(`${methodBase} - Summer ☀️`);
-                                if (hasAutumn) methodDisplayNames.push(`${methodBase} - Autumn 🍂`);
-                                if (hasWinter) methodDisplayNames.push(`${methodBase} - Winter ❄️`);
+                                if (hasSpring && allowSpring) methodDisplayNames.push(`${methodBase} - Spring 🌱`);
+                                if (hasSummer && allowSummer) methodDisplayNames.push(`${methodBase} - Summer ☀️`);
+                                if (hasAutumn && allowAutumn) methodDisplayNames.push(`${methodBase} - Autumn 🍂`);
+                                if (hasWinter && allowWinter) methodDisplayNames.push(`${methodBase} - Winter ❄️`);
                             }
                         } else {
                             const hasRadar = conditionValues.includes('radar-on');
@@ -789,19 +790,29 @@ export async function getEncounters(versionName, locationName, options = {}) {
 
                 // Combine identical seasons for any base method
                 const seasonKeyMapping = new Map();
+                const allSeasonConfigs = [
+                    { id: 'season-spring', name: 'Spring', icon: '🌱', label: 'Spring 🌱' },
+                    { id: 'season-summer', name: 'Summer', icon: '☀️', label: 'Summer ☀️' },
+                    { id: 'season-autumn', name: 'Autumn', icon: '🍂', label: 'Autumn 🍂' },
+                    { id: 'season-winter', name: 'Winter', icon: '❄️', label: 'Winter ❄️' }
+                ];
+                const activeSeasonConfigs = selectedSeasons.length > 0
+                    ? allSeasonConfigs.filter(s => selectedSeasons.includes(s.id))
+                    : allSeasonConfigs;
+
                 for (const base of baseMethodsWithSeasons) {
-                    // Ensure all 4 season maps exist before comparison
-                    SEASONS.forEach(s => {
-                        const m = `${base} - ${s}`;
+                    // Ensure active season maps exist before comparison
+                    activeSeasonConfigs.forEach(s => {
+                        const m = `${base} - ${s.label}`;
                         if (!methods[m]) methods[m] = new Map();
                     });
 
-                    const seasonsWithMaps = [
-                        { name: 'Spring', icon: '🌱', key: `${base} - Spring 🌱`, map: methods[`${base} - Spring 🌱`] },
-                        { name: 'Summer', icon: '☀️', key: `${base} - Summer ☀️`, map: methods[`${base} - Summer ☀️`] },
-                        { name: 'Autumn', icon: '🍂', key: `${base} - Autumn 🍂`, map: methods[`${base} - Autumn 🍂`] },
-                        { name: 'Winter', icon: '❄️', key: `${base} - Winter ❄️`, map: methods[`${base} - Winter ❄️`] }
-                    ];
+                    const seasonsWithMaps = activeSeasonConfigs.map(s => ({
+                        name: s.name,
+                        icon: s.icon,
+                        key: `${base} - ${s.label}`,
+                        map: methods[`${base} - ${s.label}`]
+                    }));
 
                     const groups = [];
                     for (const s of seasonsWithMaps) {
@@ -869,6 +880,75 @@ export async function getEncounters(versionName, locationName, options = {}) {
                         }
                     }
                 }
+
+                // Sort base encounter types in a consistent, logical order
+                // (Walk/grass first, then terrain/spots, Surf, Rods Old->Good->Super, etc.)
+                const BASE_METHOD_PRIORITY = [
+                    'Walk',
+                    'Overworld',
+                    'Wanderer',
+                    'Yellow Flowers',
+                    'Purple Flowers',
+                    'Red Flowers',
+                    'Rough Terrain',
+                    'Overworld Dirt',
+                    'Dark Grass',
+                    'Grass Spots',
+                    'Cave Spots',
+                    'Bridge Spots',
+                    'Rustling Bush Ambush',
+                    'Ground Ambush',
+                    'Ceiling Ambush',
+                    'Sky Ambush',
+                    'Trash Can Ambush',
+                    'Surf',
+                    'Surf Spots',
+                    'Overworld Water',
+                    'Overworld Water Special',
+                    'Wanderer Water',
+                    'Chase Water',
+                    'Bubbling Spots',
+                    'Seaweed',
+                    'Old Rod',
+                    'Good Rod',
+                    'Super Rod',
+                    'Super Rod Spots',
+                    'Feebas Tile Fishing',
+                    'Rock Smash',
+                    'Headbutt',
+                    'Headbutt Low',
+                    'Headbutt Normal',
+                    'Headbutt High',
+                    'Honey Tree',
+                    'Berry Trees',
+                    'Hidden Grotto',
+                    'Horde',
+                    'Sos',
+                    'Sos From Bubbling Spot',
+                    'Island Scan',
+                    'Roaming Grass',
+                    'Roaming Water',
+                    'Overworld Flying',
+                    'Overworld Special',
+                    'Overworld Flying Special',
+                    'Static',
+                    'Pokeflute',
+                    'Squirt Bottle',
+                    'Wailmer Pail',
+                    'Devon Scope',
+                    'Gift',
+                    'Gift Egg',
+                    'Npc Trade'
+                ];
+
+                baseMethodOrder.sort((a, b) => {
+                    const idxA = BASE_METHOD_PRIORITY.indexOf(a);
+                    const idxB = BASE_METHOD_PRIORITY.indexOf(b);
+                    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+                    if (idxA !== -1) return -1;
+                    if (idxB !== -1) return 1;
+                    return a.localeCompare(b);
+                });
 
                 // Within each base method, sort sub-methods logically:
                 // 1. Seasons in chronological order (Spring, Summer, Autumn, Winter)

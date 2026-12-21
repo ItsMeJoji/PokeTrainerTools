@@ -3,6 +3,11 @@ import tailwindcss from '@tailwindcss/vite'
 import Sitemap from 'vite-plugin-sitemap';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { getShinyHuntingGuideHtml } from './src/articles/shiny-hunting-guide.js';
+import { getSosHuntingGuideHtml } from './src/articles/sos-hunting-guide.js';
+import { getMmoGuideHtml } from './src/articles/mmo-guide.js';
+import { getRibbonMasterGuideHtml } from './src/articles/ribbon-master-guide.js';
+import { getAboutHtml, getPrivacyHtml, getContactHtml } from './src/pages/info-pages.js';
 
 const siteUrl = 'https://poketrainer.tools';
 const seoImageUrl = `${siteUrl}/poketrainer-tools-logo.png`;
@@ -26,41 +31,44 @@ const spaRoutes = [
     '/contact',
     '/privacy',
 ];
-const sitemapRoutes = spaRoutes.map((route) => `${route}/`);
+const noIndexRoutes = new Set(['/ribbon-popout']);
+const sitemapRoutes = spaRoutes
+    .filter((route) => !noIndexRoutes.has(route))
+    .map((route) => `${route}/`);
 
 const routeSeo = {
     '/pokemon-lookup': {
         title: 'Pokemon Lookup | PokeTrainer Tools',
-        description: 'Find where any Pokemon can be encountered across games, with encounter rates and level ranges.',
+        description: 'Find where any Pokemon can be encountered across all games.',
         heading: 'Pokemon Lookup',
     },
     '/encounter': {
         title: 'Encounter Calculator | PokeTrainer Tools',
-        description: 'Calculate wild encounter pools by game, location, and encounter method.',
+        description: 'Calculate the probability of encountering specific Pokemon in various regions and conditions.',
         heading: 'Encounter Calculator',
     },
     '/catch-rate': {
         title: 'Catch Rate Calculator | PokeTrainer Tools',
-        description: 'Estimate Pokeball capture odds with status, HP, and generation-specific formulas.',
+        description: 'Determine your chances of a successful catch based on HP, status, and various Pokeballs.',
         heading: 'Catch Rate Calculator',
     },
     '/shiny-odds': {
         title: 'Shiny Odds Calculator | PokeTrainer Tools',
-        description: 'Compare shiny odds across methods and generations to plan your hunts.',
+        description: 'Calculate your chances of finding a Shiny Pokemon based on game version and method.',
         heading: 'Shiny Odds Calculator',
     },
     '/sos-tracker': {
         title: 'SOS Move Tracker | PokeTrainer Tools',
-        description: 'Track SOS chain helper moves and optimize chaining sessions.',
+        description: 'Track the PP of Wild Pokémon during SOS Battles to prevent them from Struggling.',
         heading: 'SOS Move Tracker',
     },
     '/mmo-permutations': {
         title: 'MMO Permutations | PokeTrainer Tools',
-        description: 'Explore Massive Mass Outbreak permutations and shiny route planning.',
+        description: 'Track which Massive Mass Outbreak catch and multi-KO combinations you have tested to find your shiny!',
         heading: 'MMO Permutations',
     },
     '/ribbon-tracker': {
-        title: 'Ribbon Tracker | PokeTrainer Tools',
+        title: 'Pokemon Ribbon Tracker | PokeTrainer Tools',
         description: 'Track ribbons and marks for your Pokemon across games and generations.',
         heading: 'Ribbon Tracker',
     },
@@ -75,8 +83,8 @@ const routeSeo = {
         heading: 'Shiny Bingo Generator',
     },
     '/contest-accessories': {
-        title: 'Gen 4 Contest Accessories | PokeTrainer Tools',
-        description: 'Choose accessories and configure category ratings across the 12 themes for Gen 4 Pokemon Super Contests.',
+        title: 'Pokemon Gen 4 Contest Accessories | PokeTrainer Tools',
+        description: 'Choose the best accessories for the visual part of the contest to maximize score in Pokémon Diamond, Pearl, and Platinum.',
         heading: 'Contest Accessories',
     },
     '/info/shiny-hunting': {
@@ -128,11 +136,12 @@ function removeExistingSeoTags(html) {
         .replace(/\n?\s*<meta\s+name="twitter:[^"]+"\s+content="[^"]*"\s*\/?>/gi, '');
 }
 
-function createSeoTags(meta, canonical) {
+function createSeoTags(meta, canonical, { noIndex = false } = {}) {
     const title = escapeAttribute(meta.title);
     const description = escapeAttribute(meta.description);
 
     return [
+        noIndex ? '  <meta name="robots" content="noindex, nofollow" />' : null,
         `  <meta name="description" content="${description}" />`,
         `  <link rel="canonical" href="${canonical}" />`,
         '  <meta property="og:type" content="website" />',
@@ -145,8 +154,52 @@ function createSeoTags(meta, canonical) {
         `  <meta name="twitter:title" content="${title}" />`,
         `  <meta name="twitter:description" content="${description}" />`,
         `  <meta name="twitter:image" content="${seoImageUrl}" />`,
-    ].join('\n');
+    ].filter(Boolean).join('\n');
 }
+
+function getHomeStaticHtml() {
+    return `
+    <main style="max-width: 960px; margin: 2rem auto; padding: 0 1rem; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; line-height: 1.6;">
+      <h1>PokéTrainer Tools</h1>
+      <p>Your companion for Pokémon training, shiny hunting, encounter planning, and Ribbon Master tracking across mainline games.</p>
+
+      <section>
+        <h2>Interactive Calculators &amp; Trackers</h2>
+        <ul>
+          <li><a href="/pokemon-lookup/">Pokémon Lookup</a> — Search where any Pokémon appears across mainline games and compare encounter details.</li>
+          <li><a href="/encounter/">Encounter Calculator</a> — Explore wild encounter pools by game, location, time of day, season, and encounter method.</li>
+          <li><a href="/catch-rate/">Catch Rate Calculator</a> — Calculate capture odds by HP, status condition, Poké Ball type, and generation mechanics.</li>
+          <li><a href="/shiny-odds/">Shiny Odds Calculator</a> — Compare shiny hunting probabilities across generations, methods, and Shiny Charm bonuses.</li>
+          <li><a href="/ribbon-tracker/">Ribbon Tracker</a> — Track Ribbons and Marks for your Pokémon across generations with transfer-safety warnings.</li>
+          <li><a href="/sos-tracker/">SOS Move Tracker</a> — Monitor wild Pokémon PP during Gen 7 SOS chains so targets never Struggle.</li>
+          <li><a href="/mmo-permutations/">MMO Permutations</a> — Track Massive Mass Outbreak catch and multi-KO combinations in Pokémon Legends: Arceus.</li>
+          <li><a href="/shiny-bingo/">Shiny Bingo Generator</a> — Build, customize, lock, and export 5x5 shiny hunting bingo cards.</li>
+          <li><a href="/contest-accessories/">Gen 4 Contest Accessories</a> — Optimize Visual Competition accessory scores in Diamond, Pearl, and Platinum.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Strategy &amp; Mechanics Guides</h2>
+        <ul>
+          <li><a href="/info/shiny-hunting/">Shiny Hunting Guide</a> — Learn shiny hunting history, base odds, and generation-by-generation methods.</li>
+          <li><a href="/info/sos-hunting/">SOS Chaining Guide</a> — Master Harvest setups, PP tracking, and Alola SOS chaining mechanics.</li>
+          <li><a href="/info/mmo-guide/">MMO Permutation Guide</a> — Understand second-wave outbreaks and permutation resets in Legends: Arceus.</li>
+          <li><a href="/info/ribbon-master-guide/">Ribbon Master Guide</a> — Step-by-step Ribbon Master planning from Generation 3 through Generation 9.</li>
+        </ul>
+      </section>
+    </main>
+  `;
+}
+
+const routeStaticHtmlBuilders = {
+    '/info/shiny-hunting': getShinyHuntingGuideHtml,
+    '/info/sos-hunting': getSosHuntingGuideHtml,
+    '/info/mmo-guide': getMmoGuideHtml,
+    '/info/ribbon-master-guide': getRibbonMasterGuideHtml,
+    '/about': () => getAboutHtml(),
+    '/privacy': getPrivacyHtml,
+    '/contact': () => getContactHtml(),
+};
 
 function toRouteHtml(indexHtml, route) {
     const meta = routeSeo[route] || {
@@ -156,11 +209,13 @@ function toRouteHtml(indexHtml, route) {
     };
 
     const canonical = `${siteUrl}${route}/`;
-    const fallbackContent = `
+    const staticHtmlBuilder = routeStaticHtmlBuilders[route];
+    const fallbackContent = staticHtmlBuilder
+        ? staticHtmlBuilder()
+        : `
     <main style="max-width: 960px; margin: 2rem auto; padding: 0 1rem; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;">
       <h1>${meta.heading}</h1>
       <p>${meta.description}</p>
-      <p><a href="/">Back to home</a></p>
     </main>
   `;
 
@@ -169,7 +224,7 @@ function toRouteHtml(indexHtml, route) {
     if (html.includes('</head>')) {
         html = html.replace(
             '</head>',
-            `${createSeoTags(meta, canonical)}\n</head>`
+            `${createSeoTags(meta, canonical, { noIndex: noIndexRoutes.has(route) })}\n</head>`
         );
     }
 
@@ -196,6 +251,14 @@ function staticRoutePages(routes) {
                 const routeDir = path.join(outDir, trimmedRoute);
                 await mkdir(routeDir, { recursive: true });
                 await writeFile(path.join(routeDir, 'index.html'), toRouteHtml(indexHtml, route), 'utf-8');
+            }
+
+            if (indexHtml.includes('<div id="app">')) {
+                await writeFile(
+                    indexPath,
+                    indexHtml.replace('<div id="app">', `<div id="app">${getHomeStaticHtml()}`),
+                    'utf-8'
+                );
             }
         },
     };

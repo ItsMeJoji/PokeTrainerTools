@@ -145,6 +145,24 @@ export async function initEncounterCalc(appContainer) {
             </div>
           </div>
         </div>
+
+        <!-- Advanced Filter Grid (Gen 5: BW / B2W2) -->
+        <div id="gen5-filter-wrapper" class="hidden opacity-0 transition-opacity duration-500">
+          <label class="block mb-2 text-sm font-medium text-gray-900 dark:text-white text-left">Encounters Conditions</label>
+          <div class="flex items-center mb-4">
+            <input id="check-gen5-season" type="checkbox" class="w-4 h-4 text-red-600 bg-gray-100 border-gray-300 rounded focus:ring-red-500 dark:focus:ring-red-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
+            <label for="check-gen5-season" class="ml-2 text-sm font-medium text-gray-900 dark:text-gray-300 select-none cursor-pointer">Season</label>
+          </div>
+          <div id="gen5-season-dropdown-container" class="hidden">
+            <select id="select-gen5-season" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-red-500 focus:border-red-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-red-500 dark:focus:border-red-500">
+              <option value="">Select Season</option>
+              <option value="season-spring">Spring 🌱</option>
+              <option value="season-summer">Summer ☀️</option>
+              <option value="season-autumn">Autumn 🍂</option>
+              <option value="season-winter">Winter ❄️</option>
+            </select>
+          </div>
+        </div>
       </div>
 
       <!-- Action Button -->
@@ -210,6 +228,20 @@ export async function initEncounterCalc(appContainer) {
   const radioDropdownContainer = document.getElementById('radio-dropdown-container');
   const selectRadio = document.getElementById('select-radio');
 
+  const gen5FilterWrapper = document.getElementById('gen5-filter-wrapper');
+  const checkGen5Season = document.getElementById('check-gen5-season');
+  const gen5SeasonDropdownContainer = document.getElementById('gen5-season-dropdown-container');
+  const selectGen5Season = document.getElementById('select-gen5-season');
+
+  checkGen5Season.addEventListener('change', () => {
+    if (checkGen5Season.checked) {
+      gen5SeasonDropdownContainer.classList.remove('hidden');
+    } else {
+      gen5SeasonDropdownContainer.classList.add('hidden');
+      selectGen5Season.value = "";
+    }
+  });
+
   const encounterResults = document.getElementById('encounter-results');
   const sprites = document.querySelectorAll('.grass-sprite');
 
@@ -258,17 +290,20 @@ export async function initEncounterCalc(appContainer) {
     // Reset Filter UI
     dpptFilterWrapper.classList.add('hidden', 'opacity-0');
     hgssFilterWrapper.classList.add('hidden', 'opacity-0');
+    gen5FilterWrapper.classList.add('hidden', 'opacity-0');
 
-    [checkRadar, checkSwarm, checkTime, checkSlot2, checkHgssTime, checkRadio, checkHgssSwarm].forEach(c => { if (c) c.checked = false; });
+    [checkRadar, checkSwarm, checkTime, checkSlot2, checkHgssTime, checkRadio, checkHgssSwarm, checkGen5Season].forEach(c => { if (c) c.checked = false; });
     timeDropdownContainer.classList.add('hidden');
     slot2DropdownContainer.classList.add('hidden');
     hgssTimeDropdownContainer.classList.add('hidden');
     radioDropdownContainer.classList.add('hidden');
+    gen5SeasonDropdownContainer.classList.add('hidden');
 
     selectTime.value = "";
     selectSlot2.value = "";
     selectHgssTime.value = "";
     selectRadio.value = "";
+    selectGen5Season.value = "";
 
     // Toggle Handlers
     checkTime.addEventListener('change', () => {
@@ -314,12 +349,17 @@ export async function initEncounterCalc(appContainer) {
     }
 
     const isHgss = ['heartgold', 'soulsilver'].includes(selectedVersion);
-    const usesDpptFilter = ['diamond', 'pearl', 'platinum', 'black', 'white', 'black-2', 'white-2', 'x', 'y'].includes(selectedVersion);
+    const isGen5 = ['black', 'white', 'black-2', 'white-2'].includes(selectedVersion);
+    const usesDpptFilter = ['diamond', 'pearl', 'platinum'].includes(selectedVersion);
 
     if (isHgss) {
       hgssFilterWrapper.classList.remove('hidden');
       void hgssFilterWrapper.offsetWidth;
       hgssFilterWrapper.classList.remove('opacity-0');
+    } else if (isGen5) {
+      gen5FilterWrapper.classList.remove('hidden');
+      void gen5FilterWrapper.offsetWidth;
+      gen5FilterWrapper.classList.remove('opacity-0');
     } else if (usesDpptFilter) {
       dpptFilterWrapper.classList.remove('hidden');
       void dpptFilterWrapper.offsetWidth;
@@ -411,6 +451,7 @@ export async function initEncounterCalc(appContainer) {
 
     // Collect Filter Options
     const isHgss = ['heartgold', 'soulsilver'].includes(version);
+    const isGen5 = ['black', 'white', 'black-2', 'white-2'].includes(version);
 
     let filterOptions = {};
 
@@ -421,6 +462,18 @@ export async function initEncounterCalc(appContainer) {
         time: document.getElementById('check-hgss-time') && document.getElementById('check-hgss-time').checked ? document.getElementById('select-hgss-time').value : null,
         slot2: null,
         radio: document.getElementById('check-radio') && document.getElementById('check-radio').checked ? document.getElementById('select-radio').value : null,
+      };
+    } else if (isGen5) {
+      const selectedSeasons = checkGen5Season.checked && selectGen5Season.value
+        ? [selectGen5Season.value]
+        : [];
+      filterOptions = {
+        radar: false,
+        swarm: false,
+        time: null,
+        slot2: null,
+        radio: null,
+        seasons: selectedSeasons
       };
     } else {
       filterOptions = {

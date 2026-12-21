@@ -1,9 +1,9 @@
 /**
- * Initializes the SOS Hunting Guide page.
- * @param {HTMLElement} container - The container to render the guide into.
+ * Returns the HTML markup for the SOS Hunting Guide page.
+ * @returns {string}
  */
-export function initSosHuntingGuide(container) {
-  container.innerHTML = `
+export function getSosHuntingGuideHtml() {
+  return `
     <div class="anim-fade-in text-left max-w-4xl mx-auto px-4 py-8">
       <h1 class="mb-8 text-5xl font-extrabold tracking-tight text-black dark:text-white text-shadow-lg text-center">SOS Chaining Guide</h1>
       
@@ -129,6 +129,14 @@ export function initSosHuntingGuide(container) {
       </div>
     </div>
   `;
+}
+
+/**
+ * Initializes the SOS Hunting Guide page.
+ * @param {HTMLElement} container - The container to render the guide into.
+ */
+export function initSosHuntingGuide(container) {
+  container.innerHTML = getSosHuntingGuideHtml();
 
   document.getElementById('sos-cta-btn').addEventListener('click', () => {
     window.location.pathname = '/shiny-odds';
