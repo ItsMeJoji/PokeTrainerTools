@@ -8,6 +8,16 @@ import { getSosHuntingGuideHtml } from './src/articles/sos-hunting-guide.js';
 import { getMmoGuideHtml } from './src/articles/mmo-guide.js';
 import { getRibbonMasterGuideHtml } from './src/articles/ribbon-master-guide.js';
 import { getAboutHtml, getPrivacyHtml, getContactHtml } from './src/pages/info-pages.js';
+import {
+  POKEMON_LOOKUP_INSTRUCTIONS,
+  ENCOUNTER_CALC_INSTRUCTIONS,
+  CATCH_RATE_INSTRUCTIONS,
+  SHINY_ODDS_INSTRUCTIONS,
+  SOS_MOVE_TRACKER_INSTRUCTIONS,
+  RIBBON_TRACKER_INSTRUCTIONS,
+  SHINY_BINGO_INSTRUCTIONS,
+  MMO_PERMUTATIONS_INSTRUCTIONS,
+} from './src/utils/instruction-content.js';
 
 const siteUrl = 'https://poketrainer.tools';
 const seoImageUrl = `${siteUrl}/poketrainer-tools-logo.png`;
@@ -191,7 +201,70 @@ function getHomeStaticHtml() {
   `;
 }
 
+function wrapToolStaticHtml(heading, description, instructionsHtml, sectionTitle = 'How to Use This Tool', extraLinkHtml = '') {
+    return `
+    <main style="max-width: 960px; margin: 2rem auto; padding: 0 1rem; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; line-height: 1.6;">
+      <h1>${heading}</h1>
+      <p>${description}</p>
+      <hr />
+      <section>
+        <h2>${sectionTitle}</h2>
+        ${extraLinkHtml}
+        ${instructionsHtml}
+      </section>
+    </main>
+  `;
+}
+
 const routeStaticHtmlBuilders = {
+    '/pokemon-lookup': () => wrapToolStaticHtml(
+        'Pokemon Lookup',
+        'Find where any Pokemon can be encountered across all games.',
+        POKEMON_LOOKUP_INSTRUCTIONS
+    ),
+    '/encounter': () => wrapToolStaticHtml(
+        'Encounter Calculator',
+        'Calculate the probability of encountering specific Pokemon in various regions and conditions.',
+        ENCOUNTER_CALC_INSTRUCTIONS
+    ),
+    '/catch-rate': () => wrapToolStaticHtml(
+        'Catch Rate Calculator',
+        'Determine your chances of a successful catch based on HP, status, and various Pokeballs.',
+        CATCH_RATE_INSTRUCTIONS
+    ),
+    '/shiny-odds': () => wrapToolStaticHtml(
+        'Shiny Odds Calculator',
+        'Calculate your chances of finding a Shiny Pokemon based on game version and method.',
+        SHINY_ODDS_INSTRUCTIONS,
+        'How to Use This Tool',
+        '<p><a href="/info/shiny-hunting/">Read the Shiny Hunting Guide</a></p>'
+    ),
+    '/sos-tracker': () => wrapToolStaticHtml(
+        'SOS Move Tracker',
+        'Track the PP of Wild Pokémon during SOS Battles to prevent them from Struggling.',
+        SOS_MOVE_TRACKER_INSTRUCTIONS,
+        'How to Use This Tool',
+        '<p><a href="/info/sos-hunting/">Read the SOS Chaining Guide</a></p>'
+    ),
+    '/mmo-permutations': () => wrapToolStaticHtml(
+        'MMO Permutations',
+        'Track which Massive Mass Outbreak catch and multi-KO combinations you have tested to find your shiny!',
+        MMO_PERMUTATIONS_INSTRUCTIONS,
+        'How to Read the Permutations',
+        '<p><a href="/info/mmo-guide/">Learn more about Massive Mass Outbreak Mechanics</a></p>'
+    ),
+    '/ribbon-tracker': () => wrapToolStaticHtml(
+        'Ribbon Tracker',
+        'Track ribbons and marks for your unique Pokémon journey.',
+        RIBBON_TRACKER_INSTRUCTIONS,
+        'How to Use This Tool',
+        '<p><a href="/info/ribbon-master-guide/">Read the Ribbon Master Guide</a></p>'
+    ),
+    '/shiny-bingo': () => wrapToolStaticHtml(
+        'Shiny Bingo Generator',
+        'Generate and export shiny hunting bingo boards for your next challenge.',
+        SHINY_BINGO_INSTRUCTIONS
+    ),
     '/info/shiny-hunting': getShinyHuntingGuideHtml,
     '/info/sos-hunting': getSosHuntingGuideHtml,
     '/info/mmo-guide': getMmoGuideHtml,

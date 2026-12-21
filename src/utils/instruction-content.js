@@ -141,3 +141,28 @@ export const RIBBON_TRACKER_INSTRUCTIONS = `
   <p>Some transfers are one-way. Use the checklist before moving forward so you do not lock yourself out of older ribbons.</p>
 </div>
 `;
+
+export const SHINY_BINGO_INSTRUCTIONS = `
+<div class="space-y-4 text-left text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
+  <p>Build a custom 5x5 shiny-hunting bingo board, then optionally use <strong class="text-gray-900 dark:text-white">Game Era Filter</strong> to control which Pokemon and Games can appear.</p>
+  <p>Use <strong class="text-gray-900 dark:text-white">Reroll Board</strong> to generate a fresh card, <strong class="text-gray-900 dark:text-white">click</strong> any square to rerandomize just that tile, or <strong class="text-gray-900 dark:text-white">hold click</strong> on a square to open the editor, set an exact Pokemon, or lock the space to prevent rerolling.</p>
+  <p><strong class="text-gray-900 dark:text-white">Export Board</strong> saves the current board as an image with the BINGO header and game icons. Sprites come from <strong class="text-gray-900 dark:text-white">PokeAPI for Gen 1-5</strong> and an imported sprite archive for <strong class="text-gray-900 dark:text-white">Gen 6+</strong>.</p>
+</div>
+`;
+
+export const MMO_PERMUTATIONS_INSTRUCTIONS = `
+<div class="space-y-4 text-left text-sm text-gray-600 dark:text-gray-400">
+  <div class="flex items-start gap-3">
+    <span class="mt-0.5 px-2 py-0.5 rounded font-bold bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300 border border-yellow-200 dark:border-yellow-800 shrink-0">C1, C2...</span>
+    <p><strong>Catch Pokémon one-by-one.</strong> E.g., <span class="font-bold text-gray-800 dark:text-gray-200">C2</span> means you should catch 2 Pokémon individually, without triggering a multi-battle.</p>
+  </div>
+  <div class="flex items-start gap-3">
+    <div class="flex gap-1 flex-shrink-0">
+      <span class="mt-0.5 px-2 py-0.5 rounded font-bold bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300 border border-yellow-200 dark:border-yellow-800 text-xs">KO2</span>
+      <span class="mt-0.5 px-2 py-0.5 rounded font-bold bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300 border border-orange-200 dark:border-orange-800 text-xs">KO3</span>
+      <span class="mt-0.5 px-2 py-0.5 rounded font-bold bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300 border border-red-200 dark:border-red-800 text-xs">KO4</span>
+    </div>
+    <p><strong>Trigger a Multi-Battle.</strong> Engage 2, 3, or 4 Pokémon at the same time and catch all of them in that single battle. The color indicates how many are in the battle.</p>
+  </div>
+</div>
+`;

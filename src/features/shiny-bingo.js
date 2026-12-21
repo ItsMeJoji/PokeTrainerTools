@@ -1,5 +1,6 @@
 import { getPokemonListUpToGeneration, P } from '../utils/pokemon-data.js';
 import { getSearchableDropdownHtml, setupSearchableDropdown } from '../utils/ui-utils.js';
+import { SHINY_BINGO_INSTRUCTIONS } from '../utils/instruction-content.js';
 
 const localSpriteModules = import.meta.glob('../assets/images/shiny-bingo/Pokemon/{XY,SM,SS,SV}/*.png', { eager: true, import: 'default' });
 const localSpriteMap = Object.fromEntries(
@@ -353,16 +354,6 @@ const HOLD_DURATION_MS = 450;
 const HOLD_MOVE_THRESHOLD_PX = 10;
 let bingoAbortController = null;
 
-function getInstructionsHtml() {
-  return `
-    <div class="space-y-4 text-left text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-      <p>Build a custom 5x5 shiny-hunting bingo board, then optionally use <strong class="text-gray-900 dark:text-white">Game Era Filter</strong> to control which Pokemon and Games can appear</p>
-      <p>Use <strong class="text-gray-900 dark:text-white">Reroll Board</strong> to generate a fresh card, <strong class="text-gray-900 dark:text-white">click</strong> any square to rerandomize just that tile, or <strong class="text-gray-900 dark:text-white">hold click</strong> on a square to open the editor, set an exact Pokemon, or lock the space to prevent rerolling.</p>
-      <p><strong class="text-gray-900 dark:text-white">Export Board</strong> saves the current board as an image with the BINGO header and game icons. Sprites come from <strong class="text-gray-900 dark:text-white">PokeAPI for Gen 1-5</strong> and an imported sprite archive for <strong class="text-gray-900 dark:text-white">Gen 6+</strong>.</p>
-    </div>
-  `;
-}
-
 function getCellHtml(cell, index) {
   return `
     <button
@@ -550,21 +541,6 @@ export async function initShinyBingo(appContainer) {
       <h1 class="mb-4 text-4xl sm:text-5xl font-extrabold tracking-tight text-black dark:text-white text-shadow-lg">Shiny Bingo Generator</h1>
       <p class="mb-8 text-lg text-gray-500 dark:text-gray-400 max-w-3xl mx-auto">Generate a shiny-hunting bingo board across every generation, reroll targets, and export the challenge card when the lineup feels right.</p>
 
-      <details class="group mb-8 bg-white dark:bg-gray-800 rounded-2xl shadow-xl transition-all duration-300 border border-gray-100 dark:border-gray-700 overflow-hidden text-center">
-        <summary class="flex items-center justify-between p-4 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-all duration-300 list-none [&::-webkit-details-marker]:hidden border-b border-transparent group-open:border-gray-100 dark:group-open:border-gray-700">
-          <div class="flex items-center space-x-3">
-            <span class="w-1.5 h-6 bg-yellow-500 rounded-full"></span>
-            <span class="text-xl font-bold text-gray-900 dark:text-white">How to Use This Tool</span>
-          </div>
-          <svg class="w-6 h-6 text-gray-400 transform transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-          </svg>
-        </summary>
-        <div class="p-6 bg-gray-50/50 dark:bg-gray-900/20">
-          ${getInstructionsHtml()}
-        </div>
-      </details>
-
       <div class="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl border border-gray-100 dark:border-gray-700 overflow-visible">
         <div class="rounded-t-3xl p-6 sm:p-8 bg-gradient-to-br from-amber-50 via-white to-cyan-50 dark:from-gray-900 dark:via-gray-800 dark:to-slate-900 border-b border-gray-100 dark:border-gray-700">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-left">
@@ -622,6 +598,19 @@ export async function initShinyBingo(appContainer) {
           <div id="bingo-board" class="grid grid-cols-5 gap-2 sm:gap-4"></div>
         </div>
       </div>
+
+      <hr class="w-full border-t border-gray-200 dark:border-gray-800 my-12" />
+
+      <!-- Tool Information -->
+      <section class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-100 dark:border-gray-700 overflow-hidden text-left">
+        <div class="flex items-center space-x-3 p-4 sm:p-5 border-b border-gray-100 dark:border-gray-700">
+          <span class="w-1.5 h-6 bg-yellow-500 rounded-full"></span>
+          <h2 class="text-xl font-bold text-gray-900 dark:text-white">How to Use This Tool</h2>
+        </div>
+        <div class="p-6 bg-gray-50/50 dark:bg-gray-900/20">
+          ${SHINY_BINGO_INSTRUCTIONS}
+        </div>
+      </section>
 
       <div id="bingo-cell-editor" class="shiny-bingo-editor-overlay hidden fixed inset-0 z-50 items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
         <div class="shiny-bingo-editor-panel w-full max-w-md rounded-2xl sm:rounded-3xl bg-white dark:bg-gray-800 shadow-2xl border border-gray-100 dark:border-gray-700 overflow-visible">

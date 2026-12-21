@@ -2,6 +2,8 @@
  * Logic and UI for the Massive Mass Outbreak (MMO) Permutations Tracker.
  */
 
+import { MMO_PERMUTATIONS_INSTRUCTIONS } from '../utils/instruction-content.js';
+
 // Generate the MMO permutations down to 0 reserve.
 function generatePermutations(totalSpawns) {
   const results = [];
@@ -48,41 +50,28 @@ export function initMmoPermutations(container) {
       </p>
 
       <div class="card bg-white dark:bg-gray-800 shadow-xl rounded-2xl border border-gray-100 dark:border-gray-700 p-4 sm:p-8 mb-8 transition-all duration-300">
-        
-        <!-- Legend -->
-        <details class="group mb-6 bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden [&_summary::-webkit-details-marker]:hidden">
-          <summary class="flex justify-between items-center font-bold p-4 cursor-pointer text-gray-800 dark:text-gray-200 list-none">
-            <span class="flex items-center gap-2">
-              <svg class="w-5 h-5 text-[#facc15]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-              How to Read the Permutations
-            </span>
-            <svg class="w-5 h-5 opacity-70 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-          </summary>
-          <div class="p-4 border-t border-gray-200 dark:border-gray-700 text-sm text-gray-600 dark:text-gray-400 space-y-4 text-left">
-            <div class="flex items-start gap-3">
-              <span class="mt-0.5 px-2 py-0.5 rounded font-bold bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300 border border-yellow-200 dark:border-yellow-800 shrink-0">C1, C2...</span>
-              <p><strong>Catch Pokémon one-by-one.</strong> E.g., <span class="font-bold text-gray-800 dark:text-gray-200">C2</span> means you should catch 2 Pokémon individually, without triggering a multi-battle.</p>
-            </div>
-            <div class="flex items-start gap-3">
-              <div class="flex gap-1 flex-shrink-0">
-                <span class="mt-0.5 px-2 py-0.5 rounded font-bold bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300 border border-yellow-200 dark:border-yellow-800 text-xs">KO2</span>
-                <span class="mt-0.5 px-2 py-0.5 rounded font-bold bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300 border border-orange-200 dark:border-orange-800 text-xs">KO3</span>
-                <span class="mt-0.5 px-2 py-0.5 rounded font-bold bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300 border border-red-200 dark:border-red-800 text-xs">KO4</span>
-              </div>
-              <p><strong>Trigger a Multi-Battle.</strong> Engage 2, 3, or 4 Pokémon at the same time and catch all of them in that single battle. The color indicates how many are in the battle.</p>
-            </div>
-          </div>
-          <div class="px-4 py-3 bg-gray-100/50 dark:bg-gray-800/50 border-t border-gray-200 dark:border-gray-700 flex justify-center">
+        <!-- Dynamic Content (Controls, Progress, Grid) -->
+        <div id="mmo-dynamic-content"></div>
+      </div>
+
+      <hr class="w-full border-t border-gray-200 dark:border-gray-800 my-12" />
+
+      <!-- Tool Information -->
+      <section class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-100 dark:border-gray-700 overflow-hidden text-left">
+        <div class="flex items-center space-x-3 p-4 sm:p-5 border-b border-gray-100 dark:border-gray-700">
+          <span class="w-1.5 h-6 bg-[#facc15] rounded-full"></span>
+          <h2 class="text-xl font-bold text-gray-900 dark:text-white">How to Read the Permutations</h2>
+        </div>
+        <div class="p-6 bg-gray-50/50 dark:bg-gray-900/20 space-y-6">
+          ${MMO_PERMUTATIONS_INSTRUCTIONS}
+          <div class="pt-4 border-t border-gray-200 dark:border-gray-700 flex justify-center">
             <a href="/info/mmo-guide" class="text-xs font-bold brand-link hover:underline flex items-center gap-1">
               Learn more about Massive Mass Outbreak Mechanics
               <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
             </a>
           </div>
-        </details>
-
-        <!-- Dynamic Content (Controls, Progress, Grid) -->
-        <div id="mmo-dynamic-content"></div>
-      </div>
+        </div>
+      </section>
     </div>
   `;
 
